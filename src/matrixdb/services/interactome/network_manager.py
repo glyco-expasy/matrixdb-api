@@ -400,31 +400,17 @@ class NetworkManager:
         context.update(interaction_list["context"])
         print("Done generating network")
 
-        # Participant count is calculated with following rule
-        # take all completely external partners, note that, there could be multiple interactions with same parnter
-        # due to isoforms in proteins  a-b, a-b1, but we only count it once
-        # for all self interactions with or without isoforms will also count as one parnter
+        # Participant count, as IntAct counts: one per interaction of the requested biomolecules or their forms
+        # (isoforms, chains). A partner of both P29400 and P29400-2 is two participants, because IntAct holds two
+        # interactions with separate evidence; a self interaction counts once. Each interaction is either
+        # experimental or predicted only (the build merges a pair into one document), so on a biomolecule page
+        # experimental + predicted = participants.
         partner_count = set()
-        biomolecule_ids = list(context["interactors"]["interactor_mapping"][biomol] for biomol in biomolecules_list)
+        biomolecule_ids = set(context["interactors"]["interactor_mapping"][biomol] for biomol in biomolecules_list)
         for interaction in interaction_list["interactions"]:
-            p1 = interaction['id'].split('__')[0]
-            p2 = interaction['id'].split('__')[1]
-
-            if p1 not in biomolecule_ids:
-                partner_count.add(p1)
-
-            if p2 not in biomolecule_ids:
-                partner_count.add(p2)
-
+            p1, p2 = interaction['id'].split('__')
             if p1 in biomolecule_ids or p2 in biomolecule_ids:
-                if '-' in p1:
-                    p1 = p1.split('-')[0]
-
-                if '-' in p2:
-                    p2 = p2.split('-')[0]
-
-                if p1 == p2:
-                    partner_count.add(p1)
+                partner_count.add(interaction['id'])
 
         return {
             "partnerCount": len(partner_count),

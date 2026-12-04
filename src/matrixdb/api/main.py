@@ -739,7 +739,8 @@ def get_publication_details_by_id(pubmed_id):
             'id': interaction['id'],
             'participants': interaction['participants'],
             'experiments': interaction['experiments'],
-            'score': interaction['score']
+            # Curated MatrixDB interactions have no IntAct MI-score
+            'score': interaction.get('score')
         })
 
         for participant in  interaction['participants']:

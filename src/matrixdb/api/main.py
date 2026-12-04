@@ -22,6 +22,7 @@ from src.matrixdb.utils.psicquic.psicquic_manager import getTotalResults
 from dotenv import load_dotenv
 import os
 
+from src.matrixdb.api.sitemap import register_sitemap_routes
 from src.matrixdb.api.validation import ApiError, ids_from_body, json_body, string_list, found, MAX_NETWORK_IDS
 
 # Load environment variables from .env file
@@ -79,6 +80,7 @@ protein_data_manager = ProteinDataManager(app_config, cache_manager, database_ma
 interaction_data_manager = InteractionDataManager(app_config, database_manager)
 network_manager = NetworkManager(database_manager, cache_manager, protein_data_manager, interaction_data_manager)
 solr_manager = SolrQueryManager(app_config)
+register_sitemap_routes(app, cache, database_manager)
 
 
 @app.route('/api/biomolecules/<id>', methods=['GET'])

@@ -43,7 +43,7 @@ Docker and the compose plugin >= 2.24 must be installed. Loopback ports used by 
    	}
    }
    ```
-4. Repository settings, environment `viktor-test` (add required reviewers there if you want an approval before each deploy):
+4. Repository settings, environment `testing` (add required reviewers there if you want an approval before each deploy):
    - secrets `DEPLOY_HOST` (viktor-test.scify.io, the SSH host), `DEPLOY_USER`, `DEPLOY_SSH_KEY` (private key),
      `DEPLOY_KNOWN_HOSTS` (the output of `ssh-keyscan -t ed25519 viktor-test.scify.io`, checked against the server's real key)
    - variables `DEPLOY_PATH` (for example `/opt/matrixdb`) and `SITE_URL` (`https://matrixdb-test.scify.io`)

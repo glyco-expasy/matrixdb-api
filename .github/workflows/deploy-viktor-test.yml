@@ -29,6 +29,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Normalize settings
+        # a value pasted with a trailing newline or space must not break the run
+        run: |
+          for v in DEPLOY_HOST DEPLOY_USER DEPLOY_PATH SITE_URL; do
+            val="$(printf '%s' "${!v}" | tr -d '[:space:]')"
+            [ "$v" = SITE_URL ] && val="${val%/}"
+            printf '%s=%s\n' "$v" "$val" >> "$GITHUB_ENV"
+          done
+
       - name: SSH setup
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}

@@ -20,7 +20,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: viktor-test        # secrets and optional required reviewers live on this environment
+    environment: testing        # secrets and variables (and optional required reviewers) live on this GitHub environment
     env:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}

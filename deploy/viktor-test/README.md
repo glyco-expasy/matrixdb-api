@@ -24,6 +24,7 @@ Docker and the compose plugin >= 2.24 must be installed. Loopback ports used by 
    DATABASE_URL=mongodb://mongo:27017
    SOLR_URL=http://solr:8983
    CORS_ORIGINS=https://matrixdb-test.scify.io
+   COMPOSE_FILE=docker-compose.yml:deploy/viktor-test/docker-compose.override.yml   # makes deploy.sh use the override too
    PRIMARY_DATABASE_NAME=matrixdb-5_0-pre-prod      # only written when missing
    SECONDARY_DATABASE_NAME=matrixdb-5_0-pre-prod    # only written when missing
    ```

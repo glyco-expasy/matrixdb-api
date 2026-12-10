@@ -9,7 +9,7 @@ which already serves the other app, terminates TLS for it. This stack has no pro
 ## Server layout
 
 ```
-<DEPLOY_PATH>/api    this repository (shipped by the workflow) + a server-side .env that is never overwritten
+<DEPLOY_PATH>/api    this repository (shipped by the workflow) + .env (written by the workflow, see below)
 <DEPLOY_PATH>/ui     matrixdb-ui (shipped by its workflow)
 ```
 
@@ -19,15 +19,16 @@ Docker and the compose plugin >= 2.24 must be installed. Loopback ports used by 
 ## One-time setup
 
 1. A deploy user in the `docker` group (that is root-equivalent on the host: use a key only for this workflow).
-2. `<DEPLOY_PATH>/api/.env` on the server, owned by that user:
+2. `<DEPLOY_PATH>/api/.env` is written by the workflow on every deploy (`SITE_URL` gives `CORS_ORIGINS`):
    ```
-   PRIMARY_DATABASE_NAME=matrixdb-5_0-pre-prod
-   SECONDARY_DATABASE_NAME=matrixdb-5_0-pre-prod
    DATABASE_URL=mongodb://mongo:27017
    SOLR_URL=http://solr:8983
    CORS_ORIGINS=https://matrixdb-test.scify.io
+   PRIMARY_DATABASE_NAME=matrixdb-5_0-pre-prod      # only written when missing
+   SECONDARY_DATABASE_NAME=matrixdb-5_0-pre-prod    # only written when missing
    ```
-   (`SOLR_URL` has no `/solr`: the API appends `/solr/biomolecules` itself.)
+   The two database names are left alone once they exist: `deploy.sh switch` changes them when a release is loaded, and an app
+   deploy must not undo that. Nothing in this file is secret. (`SOLR_URL` has no `/solr`: the API appends `/solr/biomolecules`.)
 3. A site block in the host's Caddyfile (`/etc/caddy/Caddyfile`), then `sudo systemctl reload caddy`. `/api/*` goes to the API
    unchanged, because its routes all start with `/api`:
    ```

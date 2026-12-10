@@ -48,7 +48,7 @@ jobs:
             tar -x -C \"\$d\""
 
       - name: Settings (.env)
-        # DATABASE_URL, SOLR_URL and CORS_ORIGINS are set on every deploy. The database names are only written when missing:
+        # DATABASE_URL, SOLR_URL, CORS_ORIGINS and COMPOSE_FILE are set on every deploy. The database names are only written when missing:
         # deploy.sh switch changes them when a release is loaded, and an app deploy must not undo that.
         run: |
           ssh target bash -s -- "$DEPLOY_PATH/api/.env" "$SITE_URL" <<'REMOTE'
@@ -59,6 +59,8 @@ jobs:
           set_kv DATABASE_URL mongodb://mongo:27017
           set_kv SOLR_URL http://solr:8983
           set_kv CORS_ORIGINS "$site"
+          # every `docker compose` run in this folder (deploy.sh included) must use the override: loopback ports, memory caps, no proxy
+          set_kv COMPOSE_FILE docker-compose.yml:deploy/viktor-test/docker-compose.override.yml
           grep -q '^PRIMARY_DATABASE_NAME=' "$f" || echo 'PRIMARY_DATABASE_NAME=matrixdb-5_0-pre-prod' >> "$f"
           grep -q '^SECONDARY_DATABASE_NAME=' "$f" || echo 'SECONDARY_DATABASE_NAME=matrixdb-5_0-pre-prod' >> "$f"
           REMOTE

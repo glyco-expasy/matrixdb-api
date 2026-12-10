@@ -1,10 +1,12 @@
-# Added on top of ../../docker-compose.yml on the public server viktor-test.scify.io:
+# Added on top of ../../docker-compose.yml on the shared server viktor-test.scify.io:
 #   docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml up -d --build
-# Needs Docker Compose >= 2.24 (!reset).
+# The host's own Caddy terminates TLS and routes the MatrixDB hostname here (see README.md): no proxy in this stack.
+# Needs Docker Compose >= 2.24 (!override).
 services:
   api:
-    # no published port: only Caddy reaches the API, over the compose network
-    ports: !reset []
+    # loopback only: the host's Caddy reaches it at 127.0.0.1:8000
+    ports: !override
+      - "127.0.0.1:8000:8000"
 
   ui:
     build:
@@ -12,25 +14,7 @@ services:
       args:
         REACT_APP_BASE_URL: /api
     restart: always
-    networks:
-      - matrixdb_network
-
-  caddy:
-    image: caddy:2
-    restart: always
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      SITE_ADDRESS: ${SITE_ADDRESS:-viktor-test.scify.io}
-    volumes:
-      - ./deploy/viktor-test/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy-data:/data
-      - caddy-config:/config
+      - "127.0.0.1:8081:80"
     networks:
       - matrixdb_network
-
-volumes:
-  caddy-data:
-  caddy-config:

@@ -2,13 +2,13 @@ name: Deploy to viktor-test
 
 # Manual: run it from the Actions tab on the branch to deploy (normally release/1.0.0).
 # The runner sends the checked-out files to the server over SSH (the server needs no access to this repository),
-# then builds and restarts the API and the proxy there. The database and Solr data are NOT touched: they come from
+# then builds and restarts the API there. The host's Caddy (not part of this stack) serves the site. The database and Solr data are NOT touched: they come from
 # the MatrixDB release package (deploy.sh). The server keeps its own .env in the API directory.
 on:
   workflow_dispatch:
     inputs:
       smoke_test:
-        description: Check https://<host>/api/statistics/ afterwards (turn off before the data is loaded)
+        description: Check <SITE_URL>/api/statistics/ afterwards (turn off before the data is loaded)
         type: boolean
         default: true
 
@@ -25,6 +25,7 @@ jobs:
       DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
       DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
       DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}      # e.g. /opt/matrixdb: the API goes to $DEPLOY_PATH/api
+      SITE_URL: ${{ vars.SITE_URL }}            # e.g. https://matrixdb-test.scify.io (the public hostname, not the SSH host)
     steps:
       - uses: actions/checkout@v4
 
@@ -50,14 +51,14 @@ jobs:
       - name: Build and restart
         run: |
           ssh target "set -e; cd '$DEPLOY_PATH/api'
-            docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml up -d --build mongo solr api caddy
+            docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml up -d --build mongo solr api
             docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml ps"
 
       - name: Smoke test
         if: ${{ inputs.smoke_test }}
         run: |
           for i in $(seq 1 12); do
-            code=$(curl -s -o /dev/null -w '%{http_code}' "https://$DEPLOY_HOST/api/statistics/" || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/api/statistics/" || true)
             echo "attempt $i: HTTP $code"; [ "$code" = 200 ] && exit 0; sleep 10
           done
           exit 1

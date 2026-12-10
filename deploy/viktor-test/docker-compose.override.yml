@@ -1,0 +1,33 @@
+# Added on top of ../../docker-compose.yml on the shared server viktor-test.scify.io:
+#   docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml up -d --build
+# The host's own Caddy terminates TLS and routes the MatrixDB hostname here (see README.md): no proxy in this stack.
+# Needs Docker Compose >= 2.24 (!override).
+#
+# Memory caps: the server (8 GB) also runs Virtuoso and the Viktor platform. Without a cap MongoDB takes about half of the RAM
+# for its cache and a runaway uWSGI worker can grow far beyond what the portal needs.
+services:
+  api:
+    # loopback only: the host's Caddy reaches it at 127.0.0.1:8000
+    ports: !override
+      - "127.0.0.1:8000:8000"
+    mem_limit: 1536m
+
+  mongo:
+    command: ["mongod", "--wiredTigerCacheSizeGB", "1"]
+    mem_limit: 2g
+
+  solr:
+    environment:
+      SOLR_HEAP: 512m
+    mem_limit: 1g
+
+  ui:
+    build:
+      context: ../ui          # the UI checkout, shipped by the matrixdb-ui workflow next to this directory
+      args:
+        REACT_APP_BASE_URL: /api
+    restart: always
+    ports:
+      - "127.0.0.1:8081:80"
+    networks:
+      - matrixdb_network

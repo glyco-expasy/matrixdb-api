@@ -1,0 +1,79 @@
+name: Deploy to viktor-test
+
+# Manual: run it from the Actions tab on the branch to deploy (normally release/1.0.0).
+# The runner sends the checked-out files to the server over SSH (the server needs no access to this repository),
+# then builds and restarts the API there. The host's Caddy (not part of this stack) serves the site. The database and Solr data are NOT touched: they come from
+# the MatrixDB release package (deploy.sh). The workflow keeps the server's .env (it sets the fixed settings, see 'Settings').
+on:
+  workflow_dispatch:
+    inputs:
+      smoke_test:
+        description: Check <SITE_URL>/api/statistics/ afterwards (turn off before the data is loaded)
+        type: boolean
+        default: true
+
+concurrency: deploy-viktor-test
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: viktor-test        # secrets and optional required reviewers live on this environment
+    env:
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}      # e.g. /opt/matrixdb: the API goes to $DEPLOY_PATH/api
+      SITE_URL: ${{ vars.SITE_URL }}            # e.g. https://matrixdb-test.scify.io (the public hostname, not the SSH host)
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: SSH setup
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          [[ "$DEPLOY_PATH" =~ ^/[A-Za-z0-9._/-]+$ ]] || { echo "DEPLOY_PATH must be an absolute path"; exit 1; }
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host target\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n' \
+            "$DEPLOY_HOST" "$DEPLOY_USER" > ~/.ssh/config
+
+      - name: Send the files
+        run: |
+          git archive --format=tar HEAD | ssh target "set -e; d='$DEPLOY_PATH/api'; mkdir -p \"\$d\"
+            find \"\$d\" -mindepth 1 -maxdepth 1 ! -name .env ! -name .matrixdb-deploy-state -exec rm -rf {} +
+            tar -x -C \"\$d\""
+
+      - name: Settings (.env)
+        # DATABASE_URL, SOLR_URL and CORS_ORIGINS are set on every deploy. The database names are only written when missing:
+        # deploy.sh switch changes them when a release is loaded, and an app deploy must not undo that.
+        run: |
+          ssh target bash -s -- "$DEPLOY_PATH/api/.env" "$SITE_URL" <<'REMOTE'
+          set -e
+          f="$1"; site="$2"
+          touch "$f"; chmod 600 "$f"
+          set_kv() { if grep -q "^$1=" "$f"; then sed -i "s|^$1=.*|$1=$2|" "$f"; else echo "$1=$2" >> "$f"; fi; }
+          set_kv DATABASE_URL mongodb://mongo:27017
+          set_kv SOLR_URL http://solr:8983
+          set_kv CORS_ORIGINS "$site"
+          grep -q '^PRIMARY_DATABASE_NAME=' "$f" || echo 'PRIMARY_DATABASE_NAME=matrixdb-5_0-pre-prod' >> "$f"
+          grep -q '^SECONDARY_DATABASE_NAME=' "$f" || echo 'SECONDARY_DATABASE_NAME=matrixdb-5_0-pre-prod' >> "$f"
+          REMOTE
+
+      - name: Build and restart
+        run: |
+          ssh target "set -e; cd '$DEPLOY_PATH/api'
+            docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml up -d --build mongo solr api
+            docker compose -f docker-compose.yml -f deploy/viktor-test/docker-compose.override.yml ps"
+
+      - name: Smoke test
+        if: ${{ inputs.smoke_test }}
+        run: |
+          for i in $(seq 1 12); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "$SITE_URL/api/statistics/" || true)
+            echo "attempt $i: HTTP $code"; [ "$code" = 200 ] && exit 0; sleep 10
+          done
+          exit 1

@@ -30,8 +30,8 @@ Docker and the compose plugin >= 2.24 must be installed. Loopback ports used by 
    ```
    The two database names are left alone once they exist: `deploy.sh switch` changes them when a release is loaded, and an app
    deploy must not undo that. Nothing in this file is secret. (`SOLR_URL` has no `/solr`: the API appends `/solr/biomolecules`.)
-3. A site block in the host's Caddyfile (`/etc/caddy/Caddyfile`), then `sudo systemctl reload caddy`. `/api/*` goes to the API
-   unchanged, because its routes all start with `/api`:
+3. A site block in the host's Caddyfile (`/etc/caddy/Caddyfile`), then `sudo systemctl reload caddy`. `/api/*` and
+   `/psicquic/*` (the PSICQUIC REST service) go to the API unchanged, because its routes start with those prefixes:
    ```
    matrixdb-test.scify.io {
    	encode gzip

@@ -23,6 +23,7 @@ from src.matrixdb.utils.psicquic.psicquic_manager import getTotalResults
 from dotenv import load_dotenv
 import os
 
+from src.matrixdb.api.psicquic import create_blueprint as create_psicquic_blueprint
 from src.matrixdb.api.validation import ApiError, ids_from_body, json_body, string_list, found, MAX_NETWORK_IDS
 
 # Load environment variables from .env file
@@ -51,7 +52,8 @@ cors = CORS(app, resources={
         "methods": ["GET", "POST", "PUT", "DELETE"],
         "allow_headers": ["Content-Type", "Authorization"],
         "supports_credentials": True
-    }
+    },
+    r"/psicquic/*": {"origins": "*", "methods": ["GET"]},   # public PSICQUIC service: any client may read it
 })
 app.config.from_mapping(config)
 cache = Cache(app)
@@ -78,6 +80,10 @@ database_manager = DatabaseManager(app_config)
 cache_manager = CacheManager(app_config, database_manager)
 protein_data_manager = ProteinDataManager(app_config, cache_manager, database_manager)
 interaction_data_manager = InteractionDataManager(app_config, database_manager)
+
+# PSICQUIC REST service, the path the EBI PSICQUIC registry lists for MatrixDB
+psicquic_blueprint, psicquic_service = create_psicquic_blueprint(database_manager)
+app.register_blueprint(psicquic_blueprint)
 network_manager = NetworkManager(database_manager, cache_manager, protein_data_manager, interaction_data_manager)
 solr_manager = SolrQueryManager(app_config)
 

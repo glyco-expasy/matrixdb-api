@@ -1,3 +1,4 @@
+import re
 import hashlib
 import traceback
 
@@ -81,6 +82,10 @@ network_manager = NetworkManager(database_manager, cache_manager, protein_data_m
 solr_manager = SolrQueryManager(app_config)
 
 
+# UniProt accession with an isoform number or a chain id: P29400-2, P02452-PRO_0000005720
+PROTEIN_FORM = re.compile(r"^(?:[OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9](?:[A-Z][A-Z0-9]{2}[0-9]){1,2})-(?:\d+|PRO_\d+)$")
+
+
 @app.route('/api/biomolecules/<id>', methods=['GET'])
 @cache.cached(timeout=50000, query_string=True)
 def get_biomolecule_by_id(id):
@@ -93,6 +98,18 @@ def get_biomolecule_by_id(id):
             "_id": False
         }
     )
+
+    # An isoform (P29400-2) or chain (P02452-PRO_0000005720) has no document of its own: interactions name it, the
+    # protein holds its data. Answer with the protein and say which form was asked for, so links to a form land on a
+    # real page instead of a 404 (or a 500 further down).
+    if biomolecule is None and PROTEIN_FORM.match(id):
+        parent_id = id.split("-")[0]
+        biomolecule = core_database_connection["biomolecules"].find_one({"id": parent_id}, {"_id": False})
+        if biomolecule is not None:
+            suffix = id[len(parent_id) + 1:]
+            biomolecule["form"] = {"id": id, "of": parent_id,
+                                   "kind": "chain" if suffix.startswith("PRO") else "isoform",
+                                   "isoform": int(suffix) if suffix.isdigit() else None}
 
     found(biomolecule, "biomolecule")
 
